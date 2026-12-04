@@ -4,6 +4,10 @@ terraform {
       source  = "kreuzwerker/docker"
       version = "~> 3.0.2"
     }
+    local = {
+      source  = "hashicorp/local"
+      version = "~> 2.5.1"
+    }
   }
 }
 
@@ -49,5 +53,32 @@ resource "docker_container" "db" {
 
   networks_advanced {
     name = docker_network.lab_net.name
+  }
+}
+
+resource "local_file" "ansible_inventory" {
+  content = templatefile("${path.module}/inventory.tftpl", {
+    web_ssh_port = var.web_ssh_port
+    db_ssh_port  = var.db_ssh_port
+  })
+  filename        = pathexpand("~/ansible-lab/inventory.ini")
+  file_permission = "0644"
+}
+
+resource "terraform_data" "run_ansible" {
+  depends_on = [
+    docker_container.web,
+    docker_container.db,
+    local_file.ansible_inventory
+  ]
+
+  triggers_replace = [
+    docker_container.web.id,
+    docker_container.db.id
+  ]
+
+  provisioner "local-exec" {
+    working_dir = pathexpand("~/ansible-lab")
+    command     = "sleep 3 && ANSIBLE_HOST_KEY_CHECKING=False ansible-playbook -i inventory.ini site.yml --vault-password-file ~/.vault_pass.txt"
   }
 }
