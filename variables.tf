@@ -10,20 +10,22 @@ variable "image_name" {
   default     = "ubuntu24-ansible:latest"
 }
 
-variable "web_external_port" {
-  description = "Внешний HTTP-порт для веб-сервера"
-  type        = number
-  default     = 8080
-}
-
-variable "web_ssh_port" {
-  description = "Внешний SSH-порт для веб-сервера"
-  type        = number
-  default     = 2222
-}
-
-variable "db_ssh_port" {
-  description = "Внешний SSH-порт для сервера БД"
-  type        = number
-  default     = 2223
+variable "containers" {
+  description = "Конфигурация серверов для развертывания"
+  type = map(object({
+    name     = string
+    ssh_port = number
+    web_port = optional(number)
+  }))
+  default = {
+    web = {
+      name     = "tf-web-server"
+      ssh_port = 2222
+      web_port = 8080
+    }
+    db = {
+      name     = "tf-db-server"
+      ssh_port = 2223
+    }
+  }
 }

@@ -21,45 +21,21 @@ data "docker_image" "ubuntu_ansible" {
   name = var.image_name
 }
 
-resource "docker_container" "web" {
-  name         = "tf-web-server"
-  image        = data.docker_image.ubuntu_ansible.id
-  network_mode = "bridge"
+module "servers" {
+  source   = "./modules/docker_server"
+  for_each = var.containers
 
-  ports {
-    internal = 22
-    external = var.web_ssh_port
-  }
-
-  ports {
-    internal = 80
-    external = var.web_external_port
-  }
-
-  networks_advanced {
-    name = docker_network.lab_net.name
-  }
-}
-
-resource "docker_container" "db" {
-  name         = "tf-db-server"
-  image        = data.docker_image.ubuntu_ansible.id
-  network_mode = "bridge"
-
-  ports {
-    internal = 22
-    external = var.db_ssh_port
-  }
-
-  networks_advanced {
-    name = docker_network.lab_net.name
-  }
+  container_name = each.value.name
+  image_id       = data.docker_image.ubuntu_ansible.id
+  network_name   = docker_network.lab_net.name
+  ssh_port       = each.value.ssh_port
+  web_port       = each.value.web_port
 }
 
 resource "local_file" "ansible_inventory" {
   content = templatefile("${path.module}/inventory.tftpl", {
-    web_ssh_port = var.web_ssh_port
-    db_ssh_port  = var.db_ssh_port
+    web_ssh_port = var.containers["web"].ssh_port
+    db_ssh_port  = var.containers["db"].ssh_port
   })
   filename        = pathexpand("~/ansible-lab/inventory.ini")
   file_permission = "0644"
@@ -67,14 +43,12 @@ resource "local_file" "ansible_inventory" {
 
 resource "terraform_data" "run_ansible" {
   depends_on = [
-    docker_container.web,
-    docker_container.db,
+    module.servers,
     local_file.ansible_inventory
   ]
 
   triggers_replace = [
-    docker_container.web.id,
-    docker_container.db.id
+    for server in module.servers : server.container_id
   ]
 
   provisioner "local-exec" {
