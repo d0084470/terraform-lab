@@ -1,0 +1,30 @@
+name: Terraform CI Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  terraform:
+    name: Проверка форматирования и валидации Terraform
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Скачать код репозитория
+        uses: actions/checkout@v4
+
+      - name: Установить Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Проверить форматирование (terraform fmt)
+        run: terraform fmt -check -recursive
+
+      - name: Инициализировать провайдеры (terraform init)
+        run: terraform init -backend=false
+
+      - name: Проверить синтаксис и конфигурацию (terraform validate)
+        run: terraform validate
